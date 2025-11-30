@@ -1,0 +1,44 @@
+name: 拍卖数据监控
+
+on:
+  schedule:
+    - cron: '0 0 * * *'  # 每天北京时间早上8点 (UTC 0点)
+  workflow_dispatch:  # 允许手动触发
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 检出代码
+      uses: actions/checkout@v3
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+    
+    - name: 设置Python环境
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    
+    - name: 安装依赖
+      run: pip install -r requirements.txt
+    
+    - name: 运行监控脚本
+      id: monitor
+      run: python auction_monitor.py
+    
+    - name: 提交数据变化
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        git add data/
+        git diff --quiet && git diff --staged --quiet || git commit -m "📊 更新拍卖数据 $(date +'%Y-%m-%d %H:%M:%S')"
+        git push
+    
+    - name: 显示监控结果
+      if: always()
+      run: |
+        echo "✅ 监控任务完成"
+        echo "报名: ${{ steps.monitor.outputs.registered }}"
+        echo "提醒: ${{ steps.monitor.outputs.reminders }}"
+        echo "围观: ${{ steps.monitor.outputs.views }}"
